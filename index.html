@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Whack-a-Mole</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#e9f2dc; --ink:#1f3a2a; --panel:#cfe3b4; --hole:#3a2c22; --mole:#a8703f; --accent:#e0562f; --accent-ink:#fff;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){--bg:#13261c; --ink:#e4f0d2; --panel:#1d3a2a; --hole:#0b1510; --mole:#c98a55; --accent:#f07a4f; --accent-ink:#1a0d07; color-scheme:dark;}
+}
+:root[data-theme="dark"]{--bg:#13261c; --ink:#e4f0d2; --panel:#1d3a2a; --hole:#0b1510; --mole:#c98a55; --accent:#f07a4f; --accent-ink:#1a0d07; color-scheme:dark;}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Baloo 2",system-ui,sans-serif;font-weight:500;min-height:100vh;display:flex;justify-content:center}
+main{width:100%;max-width:420px;padding:20px 16px 28px;text-align:center}
+h1{font-size:2.4rem;font-weight:800;margin:4px 0 0;line-height:1.1}
+.rules{margin:6px 0 16px;font-size:1.05rem;line-height:1.35}
+.stats{display:flex;justify-content:space-between;gap:8px;margin-bottom:14px}
+.stat{flex:1;background:var(--panel);border-radius:14px;padding:6px 4px}
+.stat b{display:block;font-size:1.7rem;font-weight:800;line-height:1.1}
+.stat span{font-size:.9rem}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;background:var(--panel);padding:14px;border-radius:22px}
+.hole{position:relative;aspect-ratio:1;border:0;padding:0;background:var(--hole);border-radius:50%;overflow:hidden;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.hole:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.mole{position:absolute;left:14%;right:14%;bottom:-70%;height:78%;background:var(--mole);border-radius:50% 50% 30% 30%;transition:bottom .12s ease-out}
+.mole::before,.mole::after{content:"";position:absolute;top:30%;width:11%;height:11%;background:#1a120c;border-radius:50%}
+.mole::before{left:28%}.mole::after{right:28%}
+.hole.up .mole{bottom:-4%}
+.hole.hit .mole{background:var(--accent)}
+.msg{min-height:3.2rem;margin:16px 0 10px;font-size:1.15rem;line-height:1.3}
+.go{font:inherit;font-weight:800;font-size:1.3rem;background:var(--accent);color:var(--accent-ink);border:0;border-radius:999px;padding:10px 34px;cursor:pointer}
+.go:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+@media (prefers-reduced-motion: reduce){.mole{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Whack-a-Mole</h1>
+  <p class="rules">Tap the mole when it pops up. Score as many points as you can in 20 seconds.</p>
+  <div class="stats">
+    <div class="stat"><b id="score">0</b><span>Score</span></div>
+    <div class="stat"><b id="time">20</b><span>Time</span></div>
+    <div class="stat"><b id="best">0</b><span>Best</span></div>
+  </div>
+  <div class="grid" id="grid"></div>
+  <p class="msg" id="msg">Press Start to play.</p>
+  <button class="go" id="go">Start</button>
+</main>
+<script>
+(function(){
+  var grid=document.getElementById('grid'),scoreEl=document.getElementById('score'),timeEl=document.getElementById('time'),
+      bestEl=document.getElementById('best'),msg=document.getElementById('msg'),go=document.getElementById('go');
+  var holes=[],score=0,time=20,active=-1,running=false,tick,popT,hideT,best=0;
+  try{best=parseInt(localStorage.getItem('pukul-tikus-best'),10)||0}catch(e){}
+  bestEl.textContent=best;
+  for(var i=0;i<9;i++){
+    var b=document.createElement('button');
+    b.className='hole';b.setAttribute('aria-label','Hole '+(i+1));
+    b.innerHTML='<div class="mole"></div>';
+    (function(n,el){el.addEventListener('pointerdown',function(){hit(n,el)})})(i,b);
+    grid.appendChild(b);holes.push(b);
+  }
+  function hide(){if(active>=0){holes[active].classList.remove('up');active=-1}}
+  function pop(){
+    if(!running)return;
+    hide();
+    var n;do{n=Math.floor(Math.random()*9)}while(n===active);
+    active=n;holes[n].classList.remove('hit');holes[n].classList.add('up');
+    var wait=Math.max(450,900-score*12);
+    clearTimeout(hideT);hideT=setTimeout(hide,wait-100);
+    popT=setTimeout(pop,wait);
+  }
+  function hit(n,el){
+    if(!running||n!==active)return;
+    score++;scoreEl.textContent=score;
+    el.classList.add('hit');el.classList.remove('up');active=-1;
+  }
+  function end(){
+    running=false;clearInterval(tick);clearTimeout(popT);clearTimeout(hideT);hide();
+    var text='Time is up! Your score: '+score+'.';
+    if(score>best){best=score;bestEl.textContent=best;text+=' New best!';
+      try{localStorage.setItem('pukul-tikus-best',String(best))}catch(e){}}
+    msg.textContent=text;go.textContent='Play again';go.disabled=false;
+  }
+  function start(){
+    score=0;time=20;running=true;
+    scoreEl.textContent=0;timeEl.textContent=20;
+    msg.textContent='Tap the mole!';go.disabled=true;
+    tick=setInterval(function(){time--;timeEl.textContent=time;if(time<=0)end()},1000);
+    pop();
+  }
+  go.addEventListener('click',start);
+})();
+</script>
+</body>
+</html>
